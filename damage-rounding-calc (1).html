@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Damage Rounding Calculator</title>
+<style>
+  :root {
+    --bg:        #ffffff;
+    --bg2:       #f5f5f3;
+    --bg3:       #efefec;
+    --text:      #1a1a18;
+    --text2:     #5a5a56;
+    --text3:     #9a9a94;
+    --border:    rgba(0,0,0,0.12);
+    --border2:   rgba(0,0,0,0.22);
+    --border3:   rgba(0,0,0,0.35);
+    --green-bg:  #eaf3de;
+    --green-bd:  #639922;
+    --green-tx:  #3b6d11;
+    --red-bg:    #fcebeb;
+    --red-bd:    #e24b4a;
+    --red-tx:    #a32d2d;
+    --radius:    8px;
+    --radius-lg: 12px;
+    --mono:      'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:       #1e1e1c;
+      --bg2:      #2a2a28;
+      --bg3:      #323230;
+      --text:     #e8e8e4;
+      --text2:    #a0a09a;
+      --text3:    #666660;
+      --border:   rgba(255,255,255,0.10);
+      --border2:  rgba(255,255,255,0.18);
+      --border3:  rgba(255,255,255,0.28);
+      --green-bg: #1a2e0a;
+      --green-bd: #639922;
+      --green-tx: #a8d060;
+      --red-bg:   #2e0a0a;
+      --red-bd:   #e24b4a;
+      --red-tx:   #f09595;
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--mono);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+
+  .page { max-width: 720px; margin: 0 auto; }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 2rem;
+  }
+
+  .slabel {
+    font-size: 10px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  /* Modifier list */
+  .mod-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 1.5rem; }
+
+  .mod-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 13px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .mod-row:hover { background: var(--bg2); border-color: var(--border2); }
+  .mod-row.active { background: var(--bg2); border-color: var(--border3); }
+
+  .check {
+    width: 16px; height: 16px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .mod-row.active .check {
+    background: var(--text);
+    border-color: var(--text);
+  }
+  .check svg { display: none; }
+  .mod-row.active .check svg { display: block; }
+
+  .mod-row-content { flex: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .mod-ord { font-size: 11px; color: var(--text3); flex-shrink: 0; }
+  .mod-name { font-size: 13px; color: var(--text); }
+  .mod-val { font-size: 12px; color: var(--text2); margin-left: auto; flex-shrink: 0; }
+
+  .opts { display: none; gap: 5px; margin-left: auto; flex-shrink: 0; }
+  .mod-row.active .opts { display: flex; }
+  .opt-btn {
+    font-size: 11px; font-family: var(--mono);
+    padding: 2px 9px;
+    border: 0.5px solid var(--border2);
+    border-radius: 20px;
+    background: var(--bg);
+    color: var(--text2);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .opt-btn:hover { background: var(--bg3); }
+  .opt-btn.sel {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+
+  /* Stack preview */
+  .stack-preview {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    min-height: 26px;
+    margin-bottom: 1.5rem;
+  }
+  .sp {
+    font-size: 11px; padding: 3px 9px;
+    border: 0.5px solid var(--border);
+    border-radius: 20px;
+    color: var(--text2);
+    background: var(--bg2);
+  }
+  .empty-note { font-size: 12px; color: var(--text3); padding: 3px 0; }
+
+  hr { border: none; border-top: 0.5px solid var(--border); margin: 1.5rem 0; }
+
+  /* Stat inputs */
+  .stat-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .stat-group { display: flex; flex-direction: column; gap: 5px; }
+  .stat-group label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); }
+  .stat-group input {
+    width: 95px;
+    font-family: var(--mono); font-size: 13px;
+    padding: 6px 10px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.12s;
+  }
+  .stat-group input:focus { border-color: var(--border3); }
+
+  /* Run button */
+  .run-btn {
+    font-family: var(--mono); font-size: 13px;
+    padding: 8px 20px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    margin-bottom: 1.5rem;
+    transition: background 0.12s;
+  }
+  .run-btn:hover { background: var(--bg2); border-color: var(--border3); }
+  .run-btn:active { transform: scale(0.98); }
+
+  /* Results */
+  .results { display: none; }
+  .results.show { display: block; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 1.5rem;
+  }
+  .metric {
+    background: var(--bg2);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+  }
+  .metric-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 500; color: var(--text); }
+  .metric-sub { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* Chain */
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 1.5rem; }
+  .cpill {
+    padding: 3px 10px;
+    border: 0.5px solid var(--border);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .carr { font-size: 11px; color: var(--text3); }
+  .cicp {
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 12px;
+    background: var(--bg2);
+    color: var(--text2);
+    border: 0.5px solid var(--border);
+  }
+
+  /* Residue pills */
+  .rpills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .rpill {
+    font-size: 12px; padding: 3px 10px;
+    border-radius: 20px;
+    border: 0.5px solid var(--green-bd);
+    background: var(--green-bg);
+    color: var(--green-tx);
+  }
+  .rnote { font-size: 12px; color: var(--text3); margin-bottom: 1.5rem; }
+
+  /* Defense table */
+  .def-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 5px; }
+  .def-table th {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--text3); text-align: left;
+    padding: 5px 10px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .def-table td {
+    padding: 6px 10px;
+    border-bottom: 0.5px solid var(--border);
+    color: var(--text);
+  }
+  .def-table tr:last-child td { border-bottom: none; }
+  .def-table .muted { color: var(--text2); }
+  .def-table .pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    background: var(--green-bg);
+    color: var(--green-tx);
+    border: 0.5px solid var(--green-bd);
+  }
+  .no-hits { font-size: 12px; color: var(--text3); padding: 8px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Damage rounding calculator</h1>
+  <p class="subtitle">Finds favorable defense stats that minimize post-modifier damage via rounding.</p>
+
+  <span class="slabel">Modifier stack (applied in order)</span>
+  <div class="mod-list" id="modlist"></div>
+
+  <span class="slabel">Active stack</span>
+  <div class="stack-preview" id="stackprev"><p class="empty-note">No modifiers selected.</p></div>
+
+  <hr/>
+
+  <span class="slabel">Specific hit (optional)</span>
+  <div class="stat-row">
+    <div class="stat-group">
+      <label>Atk stat</label>
+      <input type="number" id="inp-atk" placeholder="e.g. 200" min="1" max="9999"/>
+    </div>
+    <div class="stat-group">
+      <label>Move power</label>
+      <input type="number" id="inp-pow" placeholder="e.g. 80" min="1" max="999"/>
+    </div>
+    <div class="stat-group">
+      <label>Def min</label>
+      <input type="number" id="inp-min" value="50" min="1" max="9999"/>
+    </div>
+    <div class="stat-group">
+      <label>Def max</label>
+      <input type="number" id="inp-max" value="250" min="1" max="9999"/>
+    </div>
+  </div>
+
+  <button class="run-btn" onclick="runCalc()">Calculate</button>
+
+  <hr/>
+
+  <div class="results" id="results">
+    <span class="slabel">Multiplier chain</span>
+    <div class="chain" id="chain"></div>
+    <div class="metrics" id="metrics"></div>
+    <span class="slabel" id="rlabel"></span>
+    <div class="rpills" id="rpills"></div>
+    <p class="rnote" id="rnote"></p>
+    <div id="defarea"></div>
+  </div>
+</div>
+
+<script>
+const MODS = [
+  {name:"Spread move",      order:1,  opts:[{label:"x3/4",   p:3,  q:4}]},
+  {name:"Parental bond",    order:2,  opts:[{label:"x1/4",   p:1,  q:4}]},
+  {name:"Weather",          order:3,  opts:[{label:"x3/2 boost",p:3,q:2},{label:"x1/2 reduce",p:1,q:2}]},
+  {name:"Critical hit",     order:4,  opts:[{label:"x3/2",   p:3,  q:2}]},
+  {name:"STAB",             order:5,  opts:[{label:"x3/2",   p:3,  q:2}]},
+  {name:"Type effectiveness",order:6, opts:[{label:"x1/4",p:1,q:4},{label:"x1/2",p:1,q:2},{label:"x2/1",p:2,q:1},{label:"x4/1",p:4,q:1}]},
+  {name:"Burn",             order:7,  opts:[{label:"x1/2",   p:1,  q:2}]},
+  {name:"Light screen / reflect",order:8,opts:[{label:"x2/3",p:2,  q:3}]},
+  {name:"Multiscale",       order:9,  opts:[{label:"x1/2",   p:1,  q:2}]},
+  {name:"Friend guard",     order:10, opts:[{label:"x3/4",   p:3,  q:4}]},
+  {name:"Filter / solid rock",order:11,opts:[{label:"x3/4",  p:3,  q:4}]},
+  {name:"Life orb",         order:12, opts:[{label:"x13/10", p:13, q:10}]},
+  {name:"Resist berry",     order:13, opts:[{label:"x1/2",   p:1,  q:2}]},
+];
+
+let active  = new Array(MODS.length).fill(false);
+let selOpt  = MODS.map(() => 0);
+
+/* ── integer helpers ── */
+function gcd(a, b) { while (b) { let t = b; b = a % b; a = t; } return a; }
+function ifloor(n, d) { return Math.floor(n / d); }
+
+/* round-half-down on integer fraction n/d */
+function rhd(n, d) {
+  const db = 2 * n;
+  if (db % d === 0 && ifloor(db, d) % 2 === 1) return ifloor(n, d);
+  return Math.round(n / d - 0.000001);   /* tie-break down: subtract epsilon before round */
+}
+
+/* base damage formula */
+function baseDmg(atk, pw, def) {
+  return ifloor(ifloor(22 * atk * pw, def), 50) + 2;
+}
+
+/* ── UI builders ── */
+function buildList() {
+  const el = document.getElementById('modlist');
+  el.innerHTML = '';
+  MODS.forEach((m, i) => {
+    const row = document.createElement('div');
+    const hasOpts = m.opts.length > 1;
+    row.className = 'mod-row' + (active[i] ? ' active' : '');
+
+    const checkSVG = `<svg width="9" height="7" viewBox="0 0 9 7" fill="none">
+      <path d="M1 3.5L3.5 6L8 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+
+    let optsHTML = '';
+    if (hasOpts) {
+      optsHTML = '<div class="opts">' + m.opts.map((o, j) =>
+        `<button class="opt-btn${selOpt[i]===j?' sel':''}" onclick="event.stopPropagation();setOpt(${i},${j})">${o.label}</button>`
+      ).join('') + '</div>';
+    }
+
+    const opt = m.opts[selOpt[i]];
+    const dv = hasOpts ? (active[i] ? '' : m.opts.map(o => o.label).join(' / ')) : opt.label;
+
+    row.innerHTML = `
+      <div class="check">${checkSVG}</div>
+      <div class="mod-row-content">
+        <span class="mod-ord">${m.order}.</span>
+        <span class="mod-name">${m.name}</span>
+      </div>
+      <span class="mod-val">${dv}</span>
+      ${optsHTML}`;
+
+    row.onclick = () => { active[i] = !active[i]; buildList(); buildStack(); };
+    el.appendChild(row);
+  });
+}
+
+function setOpt(i, j) { selOpt[i] = j; buildList(); buildStack(); }
+
+function getStack() {
+  const s = [];
+  MODS.forEach((m, i) => {
+    if (active[i]) { const o = m.opts[selOpt[i]]; s.push({p:o.p, q:o.q, label:o.label}); }
+  });
+  return s;
+}
+
+function buildStack() {
+  const el = document.getElementById('stackprev');
+  const s = getStack();
+  if (!s.length) { el.innerHTML = '<p class="empty-note">No modifiers selected.</p>'; return; }
+  el.innerHTML = s.map(m => `<span class="sp">${m.label}</span>`).join('');
+}
+
+/* ── core algorithm ── */
+function calcResidues(mods) {
+  const icp = [1], T = [1], C = [1];
+  for (const [p, q] of mods) {
+    const prev = icp[icp.length-1], num = prev * p;
+    icp.push(ifloor(num, q) + (num % q ? 1 : 0));
+    const pc = C[C.length-1], g = gcd(pc, q);
+    T.push(T[T.length-1] * (q / g));
+    C.push(pc * p / g);
+  }
+
+  let good = new Map([[0, 0]]);
+  for (let step = 0; step < mods.length; step++) {
+    const [p, q] = mods[step];
+    const Tp = T[step], Tn = T[step+1], Cp = C[step], ext = Tn / Tp;
+    const k = icp[step], fkm = (k * p) % q;
+    const ng = new Map();
+    for (const [r, v] of good) {
+      for (let i = 0; i < ext; i++) {
+        const rn = r + i * Tp, vn = v + i * Cp;
+        const fv = (vn * p) % q;
+        let sh = 2 * fv - q; if (sh <= 0) sh += 2 * q;
+        const passes = (fkm === 0) || (sh <= fkm * 2);
+        if (passes) ng.set(rn, rhd(vn * p, q));
+      }
+    }
+    good = ng;
+  }
+
+  const Tf = T[T.length-1], icpF = icp[icp.length-1];
+  let trueRes = [...good.keys()].map(r => r === 0 ? Tf : r).sort((a, b) => a - b);
+  let trueMax = icpF;
+  const achieved = trueRes.length > 0;
+
+  if (!achieved) {
+    trueMax = 0;
+    for (let b = 1; b <= Tf; b++) {
+      let v = b, w = b - 1;
+      for (const [p, q] of mods) { v = rhd(v*p, q); w = rhd(w*p, q); }
+      if (v - w > trueMax) trueMax = v - w;
+    }
+    trueRes = [];
+    for (let b = 1; b <= Tf; b++) {
+      let v = b, w = b - 1;
+      for (const [p, q] of mods) { v = rhd(v*p, q); w = rhd(w*p, q); }
+      if (v - w === trueMax) trueRes.push(b);
+    }
+  }
+
+  return {icp, T, C, Tf, icpF, trueMax, trueRes, achieved};
+}
+
+/* ── main ── */
+function runCalc() {
+  const stack = getStack();
+  if (!stack.length) return;
+  const mods = stack.map(m => { const g = gcd(m.p, m.q); return [m.p/g, m.q/g]; });
+  const {icp, Tf, icpF, trueMax, trueRes, achieved} = calcResidues(mods);
+
+  document.getElementById('results').classList.add('show');
+
+  /* chain */
+  const chainEl = document.getElementById('chain');
+  chainEl.innerHTML = '';
+  mods.forEach(([p, q], i) => {
+    const pill = document.createElement('span'); pill.className = 'cpill'; pill.textContent = `k=${icp[i]} x${p}/${q}`;
+    const arr  = document.createElement('span'); arr.className  = 'carr';  arr.textContent  = '->';
+    const val  = document.createElement('span'); val.className  = 'cicp'; val.textContent = icp[i+1];
+    chainEl.appendChild(pill); chainEl.appendChild(arr); chainEl.appendChild(val);
+    if (i < mods.length - 1) { const a2 = document.createElement('span'); a2.className = 'carr'; a2.textContent = '->'; chainEl.appendChild(a2); }
+  });
+
+  /* metrics */
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Max reduction</div><div class="metric-value">${trueMax}</div><div class="metric-sub">damage points saved</div></div>
+    <div class="metric"><div class="metric-label">Period</div><div class="metric-value">${Tf}</div><div class="metric-sub">base damage values</div></div>
+    <div class="metric"><div class="metric-label">Favorable</div><div class="metric-value">${trueRes.length}</div><div class="metric-sub">of ${Tf} residues</div></div>`;
+
+  /* favorable base damages = trueRes - 1 */
+  const favBD = trueRes.map(r => { const v = r - 1; return v <= 0 ? Tf + v : v; }).sort((a, b) => a - b);
+  const favMods = new Set(favBD.map(r => ((r % Tf) + Tf) % Tf));
+
+  document.getElementById('rlabel').textContent = `Favorable base damages (mod ${Tf})`;
+  document.getElementById('rpills').innerHTML = favBD.map(r => `<span class="rpill">${r}</span>`).join('');
+  document.getElementById('rnote').textContent =
+    `${((trueRes.length / Tf) * 100).toFixed(1)}% of base damage values give maximum reduction`;
+
+  /* defense stat finder */
+  const atk  = parseInt(document.getElementById('inp-atk').value);
+  const pw   = parseInt(document.getElementById('inp-pow').value);
+  const dmin = parseInt(document.getElementById('inp-min').value) || 50;
+  const dmax = parseInt(document.getElementById('inp-max').value) || 250;
+  const defEl = document.getElementById('defarea');
+
+  if (!atk || !pw || isNaN(atk) || isNaN(pw)) { defEl.innerHTML = ''; return; }
+
+  const hits = [];
+  for (let def = dmin; def <= dmax; def++) {
+    const bd = baseDmg(atk, pw, def);
+    const r  = ((bd % Tf) + Tf) % Tf;
+    if (favMods.has(r)) hits.push({def, bd});
+  }
+
+  if (!hits.length) {
+    defEl.innerHTML = `<span class="slabel">Defense stats (Atk ${atk}, Power ${pw})</span><p class="no-hits">No favorable defense stats in range ${dmin}–${dmax}.</p>`;
+    return;
+  }
+
+  /* group consecutive def values sharing the same base damage */
+  const grouped = [];
+  for (const h of hits) {
+    const last = grouped[grouped.length - 1];
+    if (last && last.bd === h.bd && last.defEnd === h.def - 1) { last.defEnd = h.def; }
+    else grouped.push({defStart: h.def, defEnd: h.def, bd: h.bd});
+  }
+
+  const rows = grouped.map(g => {
+    const r = ((g.bd % Tf) + Tf) % Tf;
+    const disp = r === 0 ? Tf : r;
+    const range = g.defStart === g.defEnd ? `${g.defStart}` : `${g.defStart}–${g.defEnd}`;
+    let finalDmg = g.bd;
+    for (const [p, q] of mods) finalDmg = rhd(finalDmg * p, q);
+    return `<tr>
+      <td>${range}</td>
+      <td class="muted">${g.bd}</td>
+      <td class="muted">${finalDmg}</td>
+      <td><span class="pill">${disp} mod ${Tf}</span></td>
+    </tr>`;
+  }).join('');
+
+  defEl.innerHTML = `
+    <span class="slabel">Favorable defense stats (Atk ${atk}, Power ${pw})</span>
+    <table class="def-table">
+      <thead><tr><th>Def stat</th><th>Base damage</th><th>Final damage</th><th>Residue</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+buildList();
+buildStack();
+</script>
+</body>
+</html>
